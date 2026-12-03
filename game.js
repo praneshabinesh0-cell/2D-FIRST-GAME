@@ -416,6 +416,20 @@ function fireIfReady() {
   }
 }
 
+function aimTurret(deltaTime, snap = false) {
+  const targetAngle = Math.atan2(pointerY - CENTER_Y, pointerX - CENTER_X);
+  if (snap) {
+    aimAngle = targetAngle;
+    return;
+  }
+
+  const angleDifference = Math.atan2(
+    Math.sin(targetAngle - aimAngle),
+    Math.cos(targetAngle - aimAngle)
+  );
+  aimAngle += angleDifference * (1 - Math.exp(-12 * deltaTime));
+}
+
 // State transitions and mission lifecycle.
 function transitionTo(nextState) {
   if (!STATE_TRANSITIONS[gameState].includes(nextState)) {
@@ -672,12 +686,7 @@ function update(deltaTime) {
     return;
   }
 
-  const targetAngle = Math.atan2(pointerY - CENTER_Y, pointerX - CENTER_X);
-  const angleDifference = Math.atan2(
-    Math.sin(targetAngle - aimAngle),
-    Math.cos(targetAngle - aimAngle)
-  );
-  aimAngle += angleDifference * (1 - Math.exp(-12 * deltaTime));
+  aimTurret(deltaTime);
 
   if (mouseFiring || spaceFiring) {
     fireIfReady();
@@ -1590,6 +1599,7 @@ canvas.addEventListener("pointerdown", (event) => {
     event.preventDefault();
   } else {
     mouseFiring = true;
+    aimTurret(0, true);
     fireIfReady();
     event.preventDefault();
   }

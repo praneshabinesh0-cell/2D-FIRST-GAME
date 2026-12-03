@@ -155,6 +155,21 @@ test("pointer cancellation stops held mouse firing", () => {
   assert.equal(game.mouseFiring, false);
 });
 
+test("the first mouse shot follows the click target immediately", () => {
+  const game = createGame();
+  game.beginMission();
+  game.triggerCanvas("pointerdown", {
+    button: 0,
+    pointerType: "mouse",
+    clientX: 900,
+    clientY: 320,
+    preventDefault() {}
+  });
+  assert.equal(game.projectiles.length, 1);
+  assert.ok(game.projectiles[0].velocityX > 550);
+  assert.ok(Math.abs(game.projectiles[0].velocityY) < 0.001);
+});
+
 test("swept projectile collision catches fast shots crossing debris", () => {
   const game = createGame();
   game.beginMission();
