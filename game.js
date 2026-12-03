@@ -543,6 +543,26 @@ function spawnFragments(shard) {
   }
 }
 
+function projectileIntersectsDebris(projectile, debris) {
+  const startX = projectile.previousX ?? projectile.x;
+  const startY = projectile.previousY ?? projectile.y;
+  const segmentX = projectile.x - startX;
+  const segmentY = projectile.y - startY;
+  const segmentLengthSquared = segmentX * segmentX + segmentY * segmentY;
+  const projection = segmentLengthSquared === 0
+    ? 0
+    : Math.max(0, Math.min(1, (
+      (debris.x - startX) * segmentX +
+      (debris.y - startY) * segmentY
+    ) / segmentLengthSquared));
+  const nearestX = startX + projection * segmentX;
+  const nearestY = startY + projection * segmentY;
+  const collisionRadius = projectile.radius + debris.radius;
+  const distanceX = debris.x - nearestX;
+  const distanceY = debris.y - nearestY;
+  return distanceX * distanceX + distanceY * distanceY <= collisionRadius * collisionRadius;
+}
+
 // Delta-time simulation, collision handling, and timed spawn warnings.
 function update(deltaTime) {
   uiTransitionLock = Math.max(0, uiTransitionLock - deltaTime);
@@ -629,6 +649,8 @@ function update(deltaTime) {
   }
 
   for (const projectile of projectiles) {
+    projectile.previousX = projectile.x;
+    projectile.previousY = projectile.y;
     projectile.x += projectile.velocityX * deltaTime;
     projectile.y += projectile.velocityY * deltaTime;
   }
@@ -643,11 +665,7 @@ function update(deltaTime) {
 
     for (let debrisIndex = debrisField.length - 1; debrisIndex >= 0; debrisIndex -= 1) {
       const debris = debrisField[debrisIndex];
-      const collisionRadius = projectile.radius + debris.radius;
-      const distanceX = projectile.x - debris.x;
-      const distanceY = projectile.y - debris.y;
-
-      if (distanceX * distanceX + distanceY * distanceY <= collisionRadius * collisionRadius) {
+      if (projectileIntersectsDebris(projectile, debris)) {
         projectiles.splice(projectileIndex, 1);
         debrisField.splice(debrisIndex, 1);
         const basePoints = debris.type === "shard" ? 100 : 50;

@@ -73,7 +73,7 @@ function createGame() {
       get missionPaused() { return missionPaused; },
       get mouseFiring() { return mouseFiring; },
       get uiTransitionLock() { return uiTransitionLock; },
-      beginMission, beginNextLevel, restartMission, togglePause, update,
+      Debris, beginMission, beginNextLevel, restartMission, togglePause, update,
       spawnParticleBurst, queueSpawnWave, updateSpawnWarnings, fireIfReady,
       triggerCanvas(name, event = {}) { __listeners.get(\`canvas:\${name}\`)(event); },
       triggerWindow(name, event = {}) { __windowListeners.get(name)(event); },
@@ -146,6 +146,24 @@ test("pointer cancellation stops held mouse firing", () => {
   assert.equal(game.mouseFiring, true);
   game.triggerWindow("pointercancel");
   assert.equal(game.mouseFiring, false);
+});
+
+test("swept projectile collision catches fast shots crossing debris", () => {
+  const game = createGame();
+  game.beginMission();
+  game.setTime(30);
+  game.projectiles.push({
+    x: 100,
+    y: 200,
+    velocityX: 10000,
+    velocityY: 0,
+    radius: 3.5
+  });
+  game.debrisField.push(new game.Debris("bolt", 350, 200, 0, 0));
+  game.update(0.05);
+  assert.equal(game.shotsHit, 1);
+  assert.equal(game.debrisField.length, 0);
+  assert.equal(game.projectiles.length, 0);
 });
 
 test("particle bursts respect the global particle limit", () => {
