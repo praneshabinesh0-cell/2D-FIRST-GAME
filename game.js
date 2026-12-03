@@ -1693,6 +1693,12 @@ window.addEventListener("keydown", (event) => {
     return;
   }
 
+  if (event.code === "KeyR" && gameState !== GameState.TITLE && uiTransitionLock <= 0) {
+    event.preventDefault();
+    restartMission();
+    return;
+  }
+
   if (event.code === "KeyM") {
     event.preventDefault();
     SoundFX.unlock();

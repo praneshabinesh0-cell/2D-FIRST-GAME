@@ -13,6 +13,7 @@ required.
 - Hold `Space` to fire.
 - Press `M` or use the speaker control to mute or unmute audio.
 - Press `P` to pause or resume during a mission.
+- Press `R` to restart the mission.
 
 Destroy debris before it hits a satellite. Large shards split into fragments;
 consecutive hits build a score multiplier. Survive both levels to secure the

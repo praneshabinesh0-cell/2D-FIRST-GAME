@@ -213,6 +213,23 @@ test("the win announcement includes hit accuracy", () => {
   assert.match(game.accessibleStatus, /Accuracy 38 percent, 3 hits from 8 shots/);
 });
 
+test("the R shortcut restarts an active mission", () => {
+  const game = createGame();
+  game.beginMission();
+  game.setLevel(2);
+  game.setTime(12);
+  game.setIntegrity(2);
+  game.setShotStats(5, 3);
+  game.projectiles.push({ x: 100, y: 100, velocityX: 0, velocityY: 0, radius: 3.5 });
+  game.triggerWindow("keydown", { code: "KeyR", preventDefault() {} });
+  assert.equal(game.gameState, game.GameState.PLAYING);
+  assert.equal(game.level, 1);
+  assert.equal(game.timeRemaining, 45);
+  assert.equal(game.networkIntegrity, 5);
+  assert.equal(game.shotsFired, 0);
+  assert.equal(game.projectiles.length, 0);
+});
+
 test("reduced-motion preference disables screen shake", () => {
   const game = createGame(new Map(), true);
   assert.equal(game.reducedMotionPreference, true);
