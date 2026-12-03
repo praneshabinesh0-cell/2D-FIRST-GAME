@@ -111,6 +111,8 @@ function createGame(storage = new Map(), reducedMotion = false) {
 test("level configuration defines the two tuned waves", () => {
   const game = createGame();
   assert.equal(game.LEVELS.length, 2);
+  assert.equal(Object.isFrozen(game.LEVELS), true);
+  assert.equal(Object.isFrozen(game.LEVELS[0]), true);
   assert.deepEqual(
     JSON.parse(JSON.stringify(game.LEVELS.map(({ name, duration, spawnInterval, burstChance }) => ({
       name, duration, spawnInterval, burstChance

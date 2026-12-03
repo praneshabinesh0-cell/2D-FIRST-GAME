@@ -53,8 +53,8 @@ const STATE_TRANSITIONS = Object.freeze({
   LOSE: [GameState.PLAYING]
 });
 const RESTART_BUTTON = { x: 907, y: 13, width: 39, height: 38 };
-const LEVELS = [
-  {
+const LEVELS = Object.freeze([
+  Object.freeze({
     name: "Low Orbit Drift",
     duration: 45,
     spawnInterval: 1.4,
@@ -64,8 +64,8 @@ const LEVELS = [
     rampDuration: 15,
     speedRamp: 0.42,
     spawnRamp: 0.24
-  },
-  {
+  }),
+  Object.freeze({
     name: "Kessler Cascade",
     duration: 60,
     spawnInterval: 0.95,
@@ -75,8 +75,8 @@ const LEVELS = [
     rampDuration: 0,
     speedRamp: 0,
     spawnRamp: 0
-  }
-];
+  })
+]);
 function readAudioPreference() {
   try {
     return window.localStorage.getItem(AUDIO_PREFERENCE_KEY) === "true";
