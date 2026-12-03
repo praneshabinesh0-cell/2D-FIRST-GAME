@@ -71,6 +71,7 @@ function createGame(storage = new Map()) {
       GameState, LEVELS, particles, projectiles, debrisField, edgeWarnings,
       pendingSpawnWaves, scorePopups, satellites, get gameState() { return gameState; },
       get level() { return level; }, get score() { return score; },
+      get bestScore() { return bestScore; },
       get timeRemaining() { return timeRemaining; },
       get networkIntegrity() { return networkIntegrity; },
       get comboMultiplier() { return comboMultiplier; },
@@ -181,6 +182,22 @@ test("audio mute preference survives a new game session", () => {
 
   const nextGame = createGame(storage);
   assert.equal(nextGame.SoundFX.isMuted(), true);
+});
+
+test("best score persists across runs without resetting the current score", () => {
+  const storage = new Map();
+  const game = createGame(storage);
+  game.beginMission();
+  game.setTime(30);
+  game.projectiles.push({ x: 100, y: 200, velocityX: 0, velocityY: 0, radius: 3.5 });
+  game.debrisField.push(new game.Debris("shard", 100, 200, 0, 0));
+  game.update(0.01);
+  assert.equal(game.score, 100);
+  assert.equal(game.bestScore, 100);
+  game.restartMission();
+  assert.equal(game.score, 0);
+  assert.equal(game.bestScore, 100);
+  assert.equal(createGame(storage).bestScore, 100);
 });
 
 test("particle bursts respect the global particle limit", () => {

@@ -20,6 +20,8 @@ const MAX_PARTICLES = 250;
 const WARNING_DURATION = 0.6;
 const PAUSE_BUTTON = { x: 805, y: 13, width: 39, height: 38 };
 const MUTE_BUTTON = { x: 855, y: 13, width: 39, height: 38 };
+const AUDIO_PREFERENCE_KEY = "g0190-audio-muted";
+const BEST_SCORE_KEY = "g0190-best-score";
 const GameState = Object.freeze({
   TITLE: "TITLE",
   PLAYING: "PLAYING",
@@ -59,14 +61,30 @@ const LEVELS = [
     spawnRamp: 0
   }
 ];
-const AUDIO_PREFERENCE_KEY = "g0190-audio-muted";
-
 function readAudioPreference() {
   try {
     return window.localStorage.getItem(AUDIO_PREFERENCE_KEY) === "true";
   } catch (error) {
     console.warn("Could not read the saved audio preference.", error);
     return false;
+  }
+}
+
+function readBestScore() {
+  try {
+    const storedScore = Number.parseInt(window.localStorage.getItem(BEST_SCORE_KEY), 10);
+    return Number.isSafeInteger(storedScore) && storedScore > 0 ? storedScore : 0;
+  } catch (error) {
+    console.warn("Could not read the saved best score.", error);
+    return 0;
+  }
+}
+
+function saveBestScore(value) {
+  try {
+    window.localStorage.setItem(BEST_SCORE_KEY, String(value));
+  } catch (error) {
+    console.warn("Could not save the best score.", error);
   }
 }
 
@@ -169,6 +187,7 @@ const edgeWarnings = [];
 let gameState = GameState.TITLE;
 let missionPaused = false;
 let score = 0;
+let bestScore = readBestScore();
 let level = 1;
 let timeRemaining = LEVELS[0].duration;
 let levelClearBonus = 0;
@@ -405,6 +424,15 @@ function transitionTo(nextState) {
   gameState = nextState;
 }
 
+function awardScore(points) {
+  score += points;
+  scoreElement.textContent = String(score).padStart(6, "0");
+  if (score > bestScore) {
+    bestScore = score;
+    saveBestScore(bestScore);
+  }
+}
+
 function resetRun() {
   missionPaused = false;
   score = 0;
@@ -635,8 +663,7 @@ function update(deltaTime) {
     spaceFiring = false;
     if (level === 1) {
       levelClearBonus = networkIntegrity * 250;
-      score += levelClearBonus;
-      scoreElement.textContent = String(score).padStart(6, "0");
+      awardScore(levelClearBonus);
       transitionTo(GameState.LEVEL_CLEAR);
     } else {
       transitionTo(GameState.WIN);
@@ -686,9 +713,8 @@ function update(deltaTime) {
         const basePoints = debris.type === "shard" ? 100 : 50;
         comboHits += 1;
         comboMultiplier = Math.min(4, 1 + Math.floor(comboHits / 3));
-        score += basePoints * comboMultiplier;
+        awardScore(basePoints * comboMultiplier);
         shotsHit += 1;
-        scoreElement.textContent = String(score).padStart(6, "0");
         addScorePopup(debris.x, debris.y, basePoints, comboMultiplier);
         spawnParticleBurst(debris.x, debris.y, debris.type === "shard" ? "#ffc36e" : "#71edff");
         SoundFX.explosion();
