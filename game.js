@@ -3,6 +3,7 @@
 const canvas = document.getElementById("game");
 const context = canvas.getContext("2d");
 const scoreElement = document.getElementById("score");
+const statusElement = document.getElementById("game-status");
 const fpsElement = document.getElementById("fps");
 const frameElement = document.getElementById("frame");
 
@@ -455,12 +456,24 @@ function updateKeyboardAim() {
   pointerVisible = false;
 }
 
+function announce(message) {
+  statusElement.textContent = message;
+}
+
 // State transitions and mission lifecycle.
 function transitionTo(nextState) {
   if (!STATE_TRANSITIONS[gameState].includes(nextState)) {
     throw new Error(`Invalid game state transition: ${gameState} -> ${nextState}`);
   }
   gameState = nextState;
+  const announcements = {
+    TITLE: "Mission briefing. Click Start Mission or press Enter to begin.",
+    PLAYING: `Level ${level}, ${getLevelConfig().name}. Network integrity ${networkIntegrity} of ${MAX_NETWORK_INTEGRITY}.`,
+    LEVEL_CLEAR: `Level 1 clear. Survival bonus ${levelClearBonus} points. Launch level 2 to continue.`,
+    WIN: `Orbital network secured. Final score ${score}.`,
+    LOSE: `Network collapse. Final score ${score}.`
+  };
+  announce(announcements[nextState]);
 }
 
 function awardScore(points) {
@@ -538,6 +551,7 @@ function togglePause() {
     mouseFiring = false;
     spaceFiring = false;
   }
+  announce(missionPaused ? "Mission paused." : "Mission resumed.");
   lastTimestamp = 0;
   uiTransitionLock = 0.28;
 }
@@ -805,6 +819,9 @@ function update(deltaTime) {
       shakeTimer = 0.2;
       spawnParticleBurst(debris.x, debris.y, "#ff6d78");
       SoundFX.satelliteAlarm();
+      if (networkIntegrity > 0) {
+        announce(`Satellite hit. Network integrity ${networkIntegrity} of ${MAX_NETWORK_INTEGRITY}.`);
+      }
 
       if (networkIntegrity === 0) {
         mouseFiring = false;
@@ -1596,7 +1613,7 @@ canvas.addEventListener("pointerdown", (event) => {
     return;
   }
   if (isPointInside(pointerX, pointerY, MUTE_BUTTON)) {
-    SoundFX.toggle();
+    announce(SoundFX.toggle() ? "Audio muted." : "Audio unmuted.");
     event.preventDefault();
     return;
   }
@@ -1659,7 +1676,7 @@ window.addEventListener("keydown", (event) => {
   if (event.code === "KeyM") {
     event.preventDefault();
     SoundFX.unlock();
-    SoundFX.toggle();
+    announce(SoundFX.toggle() ? "Audio muted." : "Audio unmuted.");
     return;
   }
 

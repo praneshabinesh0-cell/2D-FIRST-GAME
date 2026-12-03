@@ -34,7 +34,7 @@ function createGame(storage = new Map()) {
     addEventListener(name, callback) { listeners.set(`canvas:${name}`, callback); }
   };
   elements.set("game", canvas);
-  for (const id of ["score", "fps", "frame"]) {
+  for (const id of ["score", "fps", "frame", "game-status"]) {
     elements.set(id, { textContent: "000000" });
   }
 
@@ -63,6 +63,7 @@ function createGame(storage = new Map()) {
     __windowListeners: windowListeners,
     __storage: storage,
     __drawnText: drawnText,
+    __elements: elements,
     requestAnimationFrame() {},
     setTimeout,
     clearTimeout
@@ -82,6 +83,7 @@ function createGame(storage = new Map()) {
       get missionPaused() { return missionPaused; },
       get mouseFiring() { return mouseFiring; },
       get aimAngle() { return aimAngle; },
+      get accessibleStatus() { return __elements.get("game-status").textContent; },
       get uiTransitionLock() { return uiTransitionLock; },
       Debris, SoundFX, beginMission, beginNextLevel, restartMission, togglePause, update,
       spawnParticleBurst, queueSpawnWave, updateSpawnWarnings, fireIfReady,
@@ -144,6 +146,17 @@ test("pause freezes mission time until the player resumes", () => {
   game.togglePause();
   game.update(0.1);
   assert.ok(game.timeRemaining < pausedTime);
+});
+
+test("mission transitions announce their status to assistive technology", () => {
+  const game = createGame();
+  game.beginMission();
+  assert.match(game.accessibleStatus, /Level 1, Low Orbit Drift/);
+  game.togglePause();
+  assert.equal(game.accessibleStatus, "Mission paused.");
+  game.update(0.3);
+  game.togglePause();
+  assert.equal(game.accessibleStatus, "Mission resumed.");
 });
 
 test("pointer cancellation stops held mouse firing", () => {

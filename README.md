@@ -8,7 +8,7 @@ through two timed debris waves.
 Open `index.html` in a modern browser. No build step or external assets are
 required.
 
-- Aim with the mouse.
+- Aim with the mouse or arrow keys (`WASD` also works).
 - Click or hold the left mouse button to fire.
 - Hold `Space` to fire.
 - Press `M` or use the speaker control to mute or unmute audio.
