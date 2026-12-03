@@ -18,6 +18,7 @@ const TWO_PI = Math.PI * 2;
 const MAX_NETWORK_INTEGRITY = 5;
 const MAX_PARTICLES = 250;
 const WARNING_DURATION = 0.6;
+const PAUSE_BUTTON = { x: 805, y: 13, width: 39, height: 38 };
 const MUTE_BUTTON = { x: 855, y: 13, width: 39, height: 38 };
 const GameState = Object.freeze({
   TITLE: "TITLE",
@@ -151,6 +152,7 @@ const scorePopups = [];
 const pendingSpawnWaves = [];
 const edgeWarnings = [];
 let gameState = GameState.TITLE;
+let missionPaused = false;
 let score = 0;
 let level = 1;
 let timeRemaining = LEVELS[0].duration;
@@ -389,6 +391,7 @@ function transitionTo(nextState) {
 }
 
 function resetRun() {
+  missionPaused = false;
   score = 0;
   scoreElement.textContent = "000000";
   level = 1;
@@ -443,7 +446,23 @@ function restartMission() {
   uiTransitionLock = 0.28;
 }
 
+function togglePause() {
+  if (gameState !== GameState.PLAYING || uiTransitionLock > 0) {
+    return;
+  }
+  missionPaused = !missionPaused;
+  if (missionPaused) {
+    mouseFiring = false;
+    spaceFiring = false;
+  }
+  lastTimestamp = 0;
+  uiTransitionLock = 0.28;
+}
+
 function getPrimaryButtonBounds() {
+  if (missionPaused) {
+    return { x: 354, y: 429, width: 252, height: 48 };
+  }
   if (gameState === GameState.TITLE) {
     return { x: 356, y: 418, width: 248, height: 50 };
   }
@@ -458,7 +477,9 @@ function activatePrimaryAction() {
     return;
   }
 
-  if (gameState === GameState.TITLE) {
+  if (gameState === GameState.PLAYING && missionPaused) {
+    togglePause();
+  } else if (gameState === GameState.TITLE) {
     beginMission();
   } else if (gameState === GameState.LEVEL_CLEAR) {
     beginNextLevel();
@@ -524,8 +545,12 @@ function spawnFragments(shard) {
 
 // Delta-time simulation, collision handling, and timed spawn warnings.
 function update(deltaTime) {
-  elapsed += deltaTime;
   uiTransitionLock = Math.max(0, uiTransitionLock - deltaTime);
+  if (missionPaused) {
+    return;
+  }
+
+  elapsed += deltaTime;
   muzzleFlashTimer = Math.max(0, muzzleFlashTimer - deltaTime);
   shakeTimer = Math.max(0, shakeTimer - deltaTime);
 
@@ -1102,6 +1127,30 @@ function drawMuteControl() {
   }
 }
 
+function drawPauseControl() {
+  const hovered = pointerVisible && isPointInside(pointerX, pointerY, PAUSE_BUTTON);
+  context.fillStyle = hovered ? "rgba(65, 195, 216, 0.2)" : "rgba(82, 125, 153, 0.1)";
+  context.strokeStyle = hovered ? "rgba(107, 227, 239, 0.65)" : "rgba(116, 154, 180, 0.3)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.roundRect(PAUSE_BUTTON.x, PAUSE_BUTTON.y, PAUSE_BUTTON.width, PAUSE_BUTTON.height, 7);
+  context.fill();
+  context.stroke();
+  context.fillStyle = hovered ? "#a4f6fb" : "#8ea8bb";
+
+  if (missionPaused) {
+    context.beginPath();
+    context.moveTo(820, 22);
+    context.lineTo(820, 42);
+    context.lineTo(834, 32);
+    context.closePath();
+    context.fill();
+  } else {
+    context.fillRect(817, 23, 5, 18);
+    context.fillRect(827, 23, 5, 18);
+  }
+}
+
 function drawHud() {
   const hudGradient = context.createLinearGradient(0, 0, 0, 64);
   hudGradient.addColorStop(0, "rgba(10, 19, 32, 0.97)");
@@ -1169,6 +1218,7 @@ function drawHud() {
   drawMuteControl();
 
   if (gameState === GameState.PLAYING) {
+    drawPauseControl();
     const hovered = pointerVisible && isPointInside(pointerX, pointerY, RESTART_BUTTON);
     context.fillStyle = hovered ? "rgba(65, 195, 216, 0.2)" : "rgba(82, 125, 153, 0.1)";
     context.strokeStyle = hovered ? "rgba(107, 227, 239, 0.65)" : "rgba(116, 154, 180, 0.3)";
@@ -1222,14 +1272,27 @@ function drawPrimaryButton(label, bounds, accent) {
 }
 
 function drawStateOverlay() {
-  if (gameState === GameState.PLAYING) {
+  if (gameState === GameState.PLAYING && !missionPaused) {
     return;
   }
 
   context.fillStyle = "rgba(3, 8, 17, 0.72)";
   context.fillRect(0, 0, WIDTH, HEIGHT);
 
-  if (gameState === GameState.TITLE) {
+  if (gameState === GameState.PLAYING && missionPaused) {
+    drawModalPanel(260, 205, 440, 230);
+    context.textAlign = "center";
+    context.fillStyle = "#67e3ed";
+    context.font = "700 9px ui-monospace, SFMono-Regular, Consolas, monospace";
+    context.fillText("MISSION ON HOLD", CENTER_X, 263);
+    context.fillStyle = "#eef8ff";
+    context.font = "800 27px system-ui, sans-serif";
+    context.fillText("PAUSED", CENTER_X, 313);
+    context.fillStyle = "#8ea8bf";
+    context.font = "11px ui-monospace, SFMono-Regular, Consolas, monospace";
+    context.fillText("PRESS P OR SELECT BELOW TO RESUME", CENTER_X, 354);
+    drawPrimaryButton("RESUME MISSION", getPrimaryButtonBounds(), "#55d9e8");
+  } else if (gameState === GameState.TITLE) {
     drawModalPanel(220, 150, 520, 360);
     context.textAlign = "center";
     context.fillStyle = "#67e3ed";
@@ -1449,6 +1512,20 @@ canvas.addEventListener("pointerdown", (event) => {
     return;
   }
 
+  if (missionPaused) {
+    if (isPointInside(pointerX, pointerY, getPrimaryButtonBounds())) {
+      activatePrimaryAction();
+    }
+    event.preventDefault();
+    return;
+  }
+
+  if (isPointInside(pointerX, pointerY, PAUSE_BUTTON)) {
+    togglePause();
+    event.preventDefault();
+    return;
+  }
+
   if (isPointInside(pointerX, pointerY, RESTART_BUTTON)) {
     restartMission();
     event.preventDefault();
@@ -1464,6 +1541,12 @@ window.addEventListener("pointerup", () => {
 canvas.addEventListener("contextmenu", (event) => event.preventDefault());
 
 window.addEventListener("keydown", (event) => {
+  if (event.code === "KeyP" && gameState === GameState.PLAYING) {
+    event.preventDefault();
+    togglePause();
+    return;
+  }
+
   if (event.code === "KeyM") {
     event.preventDefault();
     SoundFX.unlock();
@@ -1479,7 +1562,7 @@ window.addEventListener("keydown", (event) => {
 
   if (event.code === "Space") {
     event.preventDefault();
-    if (gameState === GameState.PLAYING && uiTransitionLock <= 0) {
+    if (gameState === GameState.PLAYING && !missionPaused && uiTransitionLock <= 0) {
       SoundFX.unlock();
       spaceFiring = true;
       fireIfReady();
