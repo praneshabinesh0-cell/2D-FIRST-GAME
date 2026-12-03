@@ -8,7 +8,7 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "game.js"), "utf8");
 
-function createGame() {
+function createGame(storage = new Map()) {
   const listeners = new Map();
   const elements = new Map();
   const gradients = { addColorStop() {} };
@@ -40,6 +40,10 @@ function createGame() {
   const sandboxWindow = {
     devicePixelRatio: 1,
     addEventListener(name, callback) { windowListeners.set(name, callback); },
+    localStorage: {
+      getItem(key) { return storage.has(key) ? storage.get(key) : null; },
+      setItem(key, value) { storage.set(key, String(value)); }
+    },
     AudioContext: undefined,
     webkitAudioContext: undefined
   };
@@ -55,6 +59,7 @@ function createGame() {
     document: sandboxDocument,
     __listeners: listeners,
     __windowListeners: windowListeners,
+    __storage: storage,
     requestAnimationFrame() {},
     setTimeout,
     clearTimeout
@@ -73,10 +78,11 @@ function createGame() {
       get missionPaused() { return missionPaused; },
       get mouseFiring() { return mouseFiring; },
       get uiTransitionLock() { return uiTransitionLock; },
-      Debris, beginMission, beginNextLevel, restartMission, togglePause, update,
+      Debris, SoundFX, beginMission, beginNextLevel, restartMission, togglePause, update,
       spawnParticleBurst, queueSpawnWave, updateSpawnWarnings, fireIfReady,
       triggerCanvas(name, event = {}) { __listeners.get(\`canvas:\${name}\`)(event); },
       triggerWindow(name, event = {}) { __windowListeners.get(name)(event); },
+      getSavedPreference(key) { return __storage.get(key); },
       setTime(value) { timeRemaining = value; },
       setIntegrity(value) { networkIntegrity = value; },
       setLevel(value) { level = value; },
@@ -164,6 +170,17 @@ test("swept projectile collision catches fast shots crossing debris", () => {
   assert.equal(game.shotsHit, 1);
   assert.equal(game.debrisField.length, 0);
   assert.equal(game.projectiles.length, 0);
+});
+
+test("audio mute preference survives a new game session", () => {
+  const storage = new Map();
+  const firstGame = createGame(storage);
+  assert.equal(firstGame.SoundFX.isMuted(), false);
+  firstGame.SoundFX.toggle();
+  assert.equal(firstGame.getSavedPreference("g0190-audio-muted"), "true");
+
+  const nextGame = createGame(storage);
+  assert.equal(nextGame.SoundFX.isMuted(), true);
 });
 
 test("particle bursts respect the global particle limit", () => {

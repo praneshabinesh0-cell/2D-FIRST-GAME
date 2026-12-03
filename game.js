@@ -59,11 +59,21 @@ const LEVELS = [
     spawnRamp: 0
   }
 ];
+const AUDIO_PREFERENCE_KEY = "g0190-audio-muted";
+
+function readAudioPreference() {
+  try {
+    return window.localStorage.getItem(AUDIO_PREFERENCE_KEY) === "true";
+  } catch (error) {
+    console.warn("Could not read the saved audio preference.", error);
+    return false;
+  }
+}
 
 // Procedural Web Audio effects stay dormant until a user gesture unlocks them.
 const SoundFX = (() => {
   let audioContext = null;
-  let muted = false;
+  let muted = readAudioPreference();
 
   function unlock() {
     const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
@@ -105,6 +115,11 @@ const SoundFX = (() => {
     unlock,
     toggle() {
       muted = !muted;
+      try {
+        window.localStorage.setItem(AUDIO_PREFERENCE_KEY, String(muted));
+      } catch (error) {
+        console.warn("Could not save the audio preference.", error);
+      }
       return muted;
     },
     isMuted() {
