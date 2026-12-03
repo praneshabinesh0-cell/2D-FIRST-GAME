@@ -465,6 +465,10 @@ function announce(message) {
   statusElement.textContent = message;
 }
 
+function getAccuracyPercent() {
+  return shotsFired === 0 ? 0 : Math.round((shotsHit / shotsFired) * 100);
+}
+
 // State transitions and mission lifecycle.
 function transitionTo(nextState) {
   if (!STATE_TRANSITIONS[gameState].includes(nextState)) {
@@ -475,8 +479,8 @@ function transitionTo(nextState) {
     TITLE: "Mission briefing. Click Start Mission or press Enter to begin.",
     PLAYING: `Level ${level}, ${getLevelConfig().name}. Network integrity ${networkIntegrity} of ${MAX_NETWORK_INTEGRITY}.`,
     LEVEL_CLEAR: `Level 1 clear. Survival bonus ${levelClearBonus} points. Launch level 2 to continue.`,
-    WIN: `Orbital network secured. Final score ${score}.`,
-    LOSE: `Network collapse. Final score ${score}.`
+    WIN: `Orbital network secured. Final score ${score}. Accuracy ${getAccuracyPercent()} percent, ${shotsHit} hits from ${shotsFired} shots.`,
+    LOSE: `Network collapse. Final score ${score}. Accuracy ${getAccuracyPercent()} percent, ${shotsHit} hits from ${shotsFired} shots.`
   };
   announce(announcements[nextState]);
 }
@@ -1456,7 +1460,7 @@ function drawStateOverlay() {
   } else {
     const won = gameState === GameState.WIN;
     const accent = won ? "#62e5c2" : "#ff7179";
-    const accuracy = shotsFired === 0 ? 0 : Math.round((shotsHit / shotsFired) * 100);
+    const accuracy = getAccuracyPercent();
     drawModalPanel(230, 145, 500, 365);
     context.textAlign = "center";
     context.fillStyle = accent;

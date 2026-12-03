@@ -102,6 +102,7 @@ function createGame(storage = new Map(), reducedMotion = false, randomValue = Ma
       setTime(value) { timeRemaining = value; },
       setIntegrity(value) { networkIntegrity = value; },
       setShakeTimer(value) { shakeTimer = value; },
+      setShotStats(fired, hit) { shotsFired = fired; shotsHit = hit; },
       setLevel(value) { level = value; },
       setCombo(hits, multiplier) { comboHits = hits; comboMultiplier = multiplier; },
       get canvasListeners() { return Array.from(listeners.keys()); },
@@ -185,6 +186,17 @@ test("mission transitions announce their status to assistive technology", () => 
   game.update(0.3);
   game.togglePause();
   assert.equal(game.accessibleStatus, "Mission resumed.");
+});
+
+test("the win announcement includes hit accuracy", () => {
+  const game = createGame();
+  game.beginMission();
+  game.setLevel(2);
+  game.setShotStats(8, 3);
+  game.setTime(0.01);
+  game.update(0.02);
+  assert.equal(game.gameState, game.GameState.WIN);
+  assert.match(game.accessibleStatus, /Accuracy 38 percent, 3 hits from 8 shots/);
 });
 
 test("reduced-motion preference disables screen shake", () => {
