@@ -8,7 +8,7 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "game.js"), "utf8");
 
-function createGame(storage = new Map()) {
+function createGame(storage = new Map(), reducedMotion = false) {
   const listeners = new Map();
   const elements = new Map();
   const gradients = { addColorStop() {} };
@@ -46,6 +46,7 @@ function createGame(storage = new Map()) {
       getItem(key) { return storage.has(key) ? storage.get(key) : null; },
       setItem(key, value) { storage.set(key, String(value)); }
     },
+    matchMedia() { return { matches: reducedMotion }; },
     AudioContext: undefined,
     webkitAudioContext: undefined
   };
@@ -81,12 +82,14 @@ function createGame(storage = new Map()) {
       get comboMultiplier() { return comboMultiplier; },
       get shotsFired() { return shotsFired; }, get shotsHit() { return shotsHit; },
       get missionPaused() { return missionPaused; },
+      get reducedMotionPreference() { return reducedMotion; },
       get mouseFiring() { return mouseFiring; },
       get aimAngle() { return aimAngle; },
       get accessibleStatus() { return __elements.get("game-status").textContent; },
       get uiTransitionLock() { return uiTransitionLock; },
       Debris, SoundFX, beginMission, beginNextLevel, restartMission, togglePause, update,
       spawnParticleBurst, queueSpawnWave, updateSpawnWarnings, fireIfReady,
+      getScreenShakeOffset,
       triggerCanvas(name, event = {}) { __listeners.get(\`canvas:\${name}\`)(event); },
       triggerWindow(name, event = {}) { __windowListeners.get(name)(event); },
       getSavedPreference(key) { return __storage.get(key); },
@@ -94,6 +97,7 @@ function createGame(storage = new Map()) {
       drawHud,
       setTime(value) { timeRemaining = value; },
       setIntegrity(value) { networkIntegrity = value; },
+      setShakeTimer(value) { shakeTimer = value; },
       setLevel(value) { level = value; },
       setCombo(hits, multiplier) { comboHits = hits; comboMultiplier = multiplier; },
       get canvasListeners() { return Array.from(listeners.keys()); },
@@ -157,6 +161,13 @@ test("mission transitions announce their status to assistive technology", () => 
   game.update(0.3);
   game.togglePause();
   assert.equal(game.accessibleStatus, "Mission resumed.");
+});
+
+test("reduced-motion preference disables screen shake", () => {
+  const game = createGame(new Map(), true);
+  assert.equal(game.reducedMotionPreference, true);
+  game.setShakeTimer(0.2);
+  assert.deepEqual(JSON.parse(JSON.stringify(game.getScreenShakeOffset())), { x: 0, y: 0 });
 });
 
 test("pointer cancellation stops held mouse firing", () => {

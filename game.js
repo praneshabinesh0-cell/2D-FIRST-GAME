@@ -19,6 +19,11 @@ const TWO_PI = Math.PI * 2;
 const MAX_NETWORK_INTEGRITY = 5;
 const MAX_PARTICLES = 250;
 const WARNING_DURATION = 0.6;
+const reducedMotion = Boolean(
+  window.matchMedia &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches
+);
+const sceneMotionScale = reducedMotion ? 0.35 : 1;
 const PAUSE_BUTTON = { x: 805, y: 13, width: 39, height: 38 };
 const MUTE_BUTTON = { x: 855, y: 13, width: 39, height: 38 };
 const AIM_KEY_DIRECTIONS = Object.freeze({
@@ -672,7 +677,7 @@ function update(deltaTime) {
   shakeTimer = Math.max(0, shakeTimer - deltaTime);
 
   for (const star of stars) {
-    star.y += star.driftSpeed * deltaTime;
+    star.y += star.driftSpeed * deltaTime * sceneMotionScale;
     if (star.y > HEIGHT + 2) {
       star.y = -2;
       star.x = Math.random() * WIDTH;
@@ -680,7 +685,7 @@ function update(deltaTime) {
   }
 
   for (const satellite of satellites) {
-    satellite.phase += 0.18 * deltaTime;
+    satellite.phase += 0.18 * deltaTime * sceneMotionScale;
     satellite.flash = Math.max(0, satellite.flash - deltaTime);
   }
 
@@ -864,7 +869,9 @@ function drawBackground() {
   context.fillRect(0, 0, WIDTH, HEIGHT);
 
   for (const star of stars) {
-    const twinkle = 0.68 + Math.sin(elapsed * star.twinkleSpeed + star.phase) * 0.32;
+    const twinkle = reducedMotion
+      ? 0.82
+      : 0.68 + Math.sin(elapsed * star.twinkleSpeed + star.phase) * 0.32;
     context.globalAlpha = star.opacity * twinkle;
     context.fillStyle = "#d9efff";
     context.beginPath();
@@ -1131,7 +1138,7 @@ function drawReticle() {
     return;
   }
 
-  const pulse = 0.75 + Math.sin(elapsed * 4) * 0.12;
+  const pulse = reducedMotion ? 0.75 : 0.75 + Math.sin(elapsed * 4) * 0.12;
   context.save();
   context.translate(pointerX, pointerY);
   context.globalAlpha = pulse;
@@ -1484,7 +1491,7 @@ function drawEdgeWarnings() {
   }
 
   for (const warning of edgeWarnings) {
-    const pulse = 0.55 + Math.sin(elapsed * 18) * 0.3;
+    const pulse = reducedMotion ? 0.7 : 0.55 + Math.sin(elapsed * 18) * 0.3;
     const opacity = Math.max(0, Math.min(1, warning.remaining / WARNING_DURATION)) * pulse;
     const alongHorizontalEdge = 28 + warning.position * (WIDTH - 56);
     const alongVerticalEdge = 76 + warning.position * (HEIGHT - 152);
@@ -1534,10 +1541,19 @@ function drawEdgeWarnings() {
   }
 }
 
+function getScreenShakeOffset() {
+  if (reducedMotion || shakeTimer <= 0) {
+    return { x: 0, y: 0 };
+  }
+  return {
+    x: (Math.random() * 2 - 1) * 4,
+    y: (Math.random() * 2 - 1) * 4
+  };
+}
+
 function drawFrame() {
   drawBackground();
-  const shakeX = shakeTimer > 0 ? (Math.random() * 2 - 1) * 4 : 0;
-  const shakeY = shakeTimer > 0 ? (Math.random() * 2 - 1) * 4 : 0;
+  const { x: shakeX, y: shakeY } = getScreenShakeOffset();
   context.save();
   context.translate(shakeX, shakeY);
   drawOrbit();
