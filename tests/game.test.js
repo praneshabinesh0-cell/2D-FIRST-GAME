@@ -81,6 +81,7 @@ function createGame(storage = new Map()) {
       get shotsFired() { return shotsFired; }, get shotsHit() { return shotsHit; },
       get missionPaused() { return missionPaused; },
       get mouseFiring() { return mouseFiring; },
+      get aimAngle() { return aimAngle; },
       get uiTransitionLock() { return uiTransitionLock; },
       Debris, SoundFX, beginMission, beginNextLevel, restartMission, togglePause, update,
       spawnParticleBurst, queueSpawnWave, updateSpawnWarnings, fireIfReady,
@@ -173,6 +174,15 @@ test("the first mouse shot follows the click target immediately", () => {
   assert.equal(game.projectiles.length, 1);
   assert.ok(game.projectiles[0].velocityX > 550);
   assert.ok(Math.abs(game.projectiles[0].velocityY) < 0.001);
+});
+
+test("keyboard direction keys rotate the defense turret", () => {
+  const game = createGame();
+  game.beginMission();
+  const startingAngle = game.aimAngle;
+  game.triggerWindow("keydown", { code: "ArrowRight", preventDefault() {} });
+  game.update(0.05);
+  assert.ok(game.aimAngle > startingAngle);
 });
 
 test("swept projectile collision catches fast shots crossing debris", () => {

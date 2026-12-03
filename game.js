@@ -20,6 +20,16 @@ const MAX_PARTICLES = 250;
 const WARNING_DURATION = 0.6;
 const PAUSE_BUTTON = { x: 805, y: 13, width: 39, height: 38 };
 const MUTE_BUTTON = { x: 855, y: 13, width: 39, height: 38 };
+const AIM_KEY_DIRECTIONS = Object.freeze({
+  ArrowUp: "up",
+  KeyW: "up",
+  ArrowRight: "right",
+  KeyD: "right",
+  ArrowDown: "down",
+  KeyS: "down",
+  ArrowLeft: "left",
+  KeyA: "left"
+});
 const AUDIO_PREFERENCE_KEY = "g0190-audio-muted";
 const BEST_SCORE_KEY = "g0190-best-score";
 const GameState = Object.freeze({
@@ -212,6 +222,7 @@ let pointerY = CENTER_Y - 100;
 let pointerVisible = false;
 let mouseFiring = false;
 let spaceFiring = false;
+const aimKeys = new Set();
 let windowFocused = true;
 let lastTimestamp = 0;
 
@@ -224,6 +235,7 @@ function resizeCanvas() {
 
 function updatePointer(event) {
   const bounds = canvas.getBoundingClientRect();
+  aimKeys.clear();
   pointerX = ((event.clientX - bounds.left) / bounds.width) * WIDTH;
   pointerY = ((event.clientY - bounds.top) / bounds.height) * HEIGHT;
   pointerVisible = true;
@@ -430,6 +442,19 @@ function aimTurret(deltaTime, snap = false) {
   aimAngle += angleDifference * (1 - Math.exp(-12 * deltaTime));
 }
 
+function updateKeyboardAim() {
+  const horizontal = (aimKeys.has("right") ? 1 : 0) - (aimKeys.has("left") ? 1 : 0);
+  const vertical = (aimKeys.has("down") ? 1 : 0) - (aimKeys.has("up") ? 1 : 0);
+  if (horizontal === 0 && vertical === 0) {
+    return;
+  }
+
+  const length = Math.hypot(horizontal, vertical);
+  pointerX = CENTER_X + (horizontal / length) * 180;
+  pointerY = CENTER_Y + (vertical / length) * 180;
+  pointerVisible = false;
+}
+
 // State transitions and mission lifecycle.
 function transitionTo(nextState) {
   if (!STATE_TRANSITIONS[gameState].includes(nextState)) {
@@ -449,6 +474,7 @@ function awardScore(points) {
 
 function resetRun() {
   missionPaused = false;
+  aimKeys.clear();
   score = 0;
   scoreElement.textContent = "000000";
   level = 1;
@@ -1616,6 +1642,14 @@ window.addEventListener("pointercancel", () => {
 canvas.addEventListener("contextmenu", (event) => event.preventDefault());
 
 window.addEventListener("keydown", (event) => {
+  const aimDirection = AIM_KEY_DIRECTIONS[event.code];
+  if (aimDirection && gameState === GameState.PLAYING && !missionPaused) {
+    event.preventDefault();
+    aimKeys.add(aimDirection);
+    updateKeyboardAim();
+    return;
+  }
+
   if (event.code === "KeyP" && gameState === GameState.PLAYING) {
     event.preventDefault();
     togglePause();
@@ -1645,6 +1679,11 @@ window.addEventListener("keydown", (event) => {
   }
 });
 window.addEventListener("keyup", (event) => {
+  const aimDirection = AIM_KEY_DIRECTIONS[event.code];
+  if (aimDirection) {
+    aimKeys.delete(aimDirection);
+    updateKeyboardAim();
+  }
   if (event.code === "Space") {
     spaceFiring = false;
   }
