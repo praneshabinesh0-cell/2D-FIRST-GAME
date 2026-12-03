@@ -8,7 +8,7 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "game.js"), "utf8");
 
-function createGame(storage = new Map(), reducedMotion = false) {
+function createGame(storage = new Map(), reducedMotion = false, randomValue = Math.random) {
   const listeners = new Map();
   const elements = new Map();
   const gradients = { addColorStop() {} };
@@ -50,6 +50,10 @@ function createGame(storage = new Map(), reducedMotion = false) {
     AudioContext: undefined,
     webkitAudioContext: undefined
   };
+  const sandboxMath = Object.create(Math);
+  sandboxMath.random = typeof randomValue === "function"
+    ? randomValue
+    : () => randomValue;
   const sandboxDocument = {
     hidden: false,
     getElementById(id) { return elements.get(id); },
@@ -57,7 +61,7 @@ function createGame(storage = new Map(), reducedMotion = false) {
   };
   const sandbox = {
     console,
-    Math,
+    Math: sandboxMath,
     window: sandboxWindow,
     document: sandboxDocument,
     __listeners: listeners,
@@ -88,7 +92,7 @@ function createGame(storage = new Map(), reducedMotion = false) {
       get accessibleStatus() { return __elements.get("game-status").textContent; },
       get uiTransitionLock() { return uiTransitionLock; },
       Debris, SoundFX, beginMission, beginNextLevel, restartMission, togglePause, update,
-      spawnParticleBurst, queueSpawnWave, updateSpawnWarnings, fireIfReady,
+      spawnParticleBurst, createSpawnWave, queueSpawnWave, updateSpawnWarnings, fireIfReady,
       getScreenShakeOffset,
       triggerCanvas(name, event = {}) { __listeners.get(\`canvas:\${name}\`)(event); },
       triggerWindow(name, event = {}) { __windowListeners.get(name)(event); },
@@ -122,6 +126,24 @@ test("level configuration defines the two tuned waves", () => {
       { name: "Kessler Cascade", duration: 60, spawnInterval: 0.95, burstChance: 0.25 }
     ]
   );
+});
+
+test("level two cluster warnings launch three shards from one edge", () => {
+  const game = createGame(new Map(), false, 0.1);
+  game.beginMission();
+  game.setLevel(2);
+  const wave = game.createSpawnWave();
+  assert.equal(wave.entries.length, 3);
+  assert.equal(wave.entries.every((entry) => entry.type === "shard"), true);
+  assert.equal(wave.warn, true);
+
+  game.queueSpawnWave();
+  assert.equal(game.pendingSpawnWaves.length, 1);
+  assert.equal(game.edgeWarnings[0].remaining, 0.6);
+  assert.equal(game.debrisField.length, 0);
+  game.updateSpawnWarnings(0.6);
+  assert.equal(game.debrisField.length, 3);
+  assert.equal(game.debrisField.every((debris) => debris.y === -12), true);
 });
 
 test("mission start and restart restore the initial mission state", () => {
