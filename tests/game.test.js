@@ -12,8 +12,10 @@ function createGame(storage = new Map()) {
   const listeners = new Map();
   const elements = new Map();
   const gradients = { addColorStop() {} };
+  const drawnText = [];
   const context = new Proxy({
     setTransform() {},
+    fillText(text) { drawnText.push(String(text)); },
     createRadialGradient() { return gradients; },
     createLinearGradient() { return gradients; }
   }, {
@@ -60,6 +62,7 @@ function createGame(storage = new Map()) {
     __listeners: listeners,
     __windowListeners: windowListeners,
     __storage: storage,
+    __drawnText: drawnText,
     requestAnimationFrame() {},
     setTimeout,
     clearTimeout
@@ -84,6 +87,8 @@ function createGame(storage = new Map()) {
       triggerCanvas(name, event = {}) { __listeners.get(\`canvas:\${name}\`)(event); },
       triggerWindow(name, event = {}) { __windowListeners.get(name)(event); },
       getSavedPreference(key) { return __storage.get(key); },
+      get drawnText() { return __drawnText; },
+      drawHud,
       setTime(value) { timeRemaining = value; },
       setIntegrity(value) { networkIntegrity = value; },
       setLevel(value) { level = value; },
@@ -213,6 +218,12 @@ test("best score persists across runs without resetting the current score", () =
   assert.equal(game.score, 0);
   assert.equal(game.bestScore, 100);
   assert.equal(createGame(storage).bestScore, 100);
+});
+
+test("the HUD displays the saved best score", () => {
+  const game = createGame(new Map([["g0190-best-score", "1234"]]));
+  game.drawHud();
+  assert.ok(game.drawnText.includes("BEST 001234"));
 });
 
 test("particle bursts respect the global particle limit", () => {

@@ -1243,6 +1243,9 @@ function drawHud() {
   context.fillStyle = "#7ce9f2";
   context.font = "600 19px ui-monospace, SFMono-Regular, Consolas, monospace";
   context.fillText(String(score).padStart(6, "0"), 27, 46);
+  context.fillStyle = "#8ea8bf";
+  context.font = "600 10px ui-monospace, SFMono-Regular, Consolas, monospace";
+  context.fillText(`BEST ${String(bestScore).padStart(6, "0")}`, 153, 43);
   context.font = "700 10px ui-monospace, SFMono-Regular, Consolas, monospace";
   context.beginPath();
   context.roundRect(106, 31, 31, 19, 5);
