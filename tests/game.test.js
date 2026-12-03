@@ -163,6 +163,20 @@ test("mission start and restart restore the initial mission state", () => {
   assert.equal(game.debrisField.length, 0);
 });
 
+test("level-clear bonus matches the remaining network integrity", () => {
+  const game = createGame();
+  game.beginMission();
+  game.setIntegrity(3);
+  game.setTime(0.01);
+  game.update(0.02);
+  assert.equal(game.gameState, game.GameState.LEVEL_CLEAR);
+  assert.equal(game.score, 750);
+  assert.match(game.accessibleStatus, /survival bonus 750 points/i);
+  game.beginNextLevel();
+  assert.equal(game.level, 2);
+  assert.equal(game.timeRemaining, 60);
+});
+
 test("pause freezes mission time until the player resumes", () => {
   const game = createGame();
   game.beginMission();
