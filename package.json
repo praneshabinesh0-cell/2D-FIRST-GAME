@@ -1,0 +1,9 @@
+{
+  "name": "g0190-satellite-defense",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dependency-free browser canvas game",
+  "scripts": {
+    "test": "node --test"
+  }
+}

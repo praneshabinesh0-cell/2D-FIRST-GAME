@@ -1,0 +1,137 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const vm = require("node:vm");
+
+const source = fs.readFileSync(path.join(__dirname, "..", "game.js"), "utf8");
+
+function createGame() {
+  const listeners = new Map();
+  const elements = new Map();
+  const gradients = { addColorStop() {} };
+  const context = new Proxy({
+    setTransform() {},
+    createRadialGradient() { return gradients; },
+    createLinearGradient() { return gradients; }
+  }, {
+    get(target, key) {
+      if (key in target) {
+        return target[key];
+      }
+      return () => {};
+    }
+  });
+  const canvas = {
+    width: 960,
+    height: 640,
+    getContext() { return context; },
+    getBoundingClientRect() { return { left: 0, top: 0, width: 960, height: 640 }; },
+    addEventListener(name, callback) { listeners.set(`canvas:${name}`, callback); }
+  };
+  elements.set("game", canvas);
+  for (const id of ["score", "fps", "frame"]) {
+    elements.set(id, { textContent: "000000" });
+  }
+
+  const windowListeners = new Map();
+  const sandboxWindow = {
+    devicePixelRatio: 1,
+    addEventListener(name, callback) { windowListeners.set(name, callback); },
+    AudioContext: undefined,
+    webkitAudioContext: undefined
+  };
+  const sandboxDocument = {
+    hidden: false,
+    getElementById(id) { return elements.get(id); },
+    addEventListener(name, callback) { listeners.set(`document:${name}`, callback); }
+  };
+  const sandbox = {
+    console,
+    Math,
+    window: sandboxWindow,
+    document: sandboxDocument,
+    requestAnimationFrame() {},
+    setTimeout,
+    clearTimeout
+  };
+
+  vm.createContext(sandbox);
+  vm.runInContext(
+    `${source}\nglobalThis.__gameTest = {
+      GameState, LEVELS, particles, projectiles, debrisField, edgeWarnings,
+      pendingSpawnWaves, scorePopups, satellites, get gameState() { return gameState; },
+      get level() { return level; }, get score() { return score; },
+      get timeRemaining() { return timeRemaining; },
+      get networkIntegrity() { return networkIntegrity; },
+      get comboMultiplier() { return comboMultiplier; },
+      get shotsFired() { return shotsFired; }, get shotsHit() { return shotsHit; },
+      get missionPaused() { return missionPaused; },
+      get uiTransitionLock() { return uiTransitionLock; },
+      beginMission, beginNextLevel, restartMission, togglePause, update,
+      spawnParticleBurst, queueSpawnWave, updateSpawnWarnings, fireIfReady,
+      setTime(value) { timeRemaining = value; },
+      setIntegrity(value) { networkIntegrity = value; },
+      setLevel(value) { level = value; },
+      setCombo(hits, multiplier) { comboHits = hits; comboMultiplier = multiplier; },
+      get canvasListeners() { return Array.from(listeners.keys()); },
+      get windowListeners() { return Array.from(windowListeners.keys()); }
+    };`,
+    sandbox
+  );
+  return sandbox.__gameTest;
+}
+
+test("level configuration defines the two tuned waves", () => {
+  const game = createGame();
+  assert.equal(game.LEVELS.length, 2);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(game.LEVELS.map(({ name, duration, spawnInterval, burstChance }) => ({
+      name, duration, spawnInterval, burstChance
+    })))),
+    [
+      { name: "Low Orbit Drift", duration: 45, spawnInterval: 1.4, burstChance: 0 },
+      { name: "Kessler Cascade", duration: 60, spawnInterval: 0.95, burstChance: 0.25 }
+    ]
+  );
+});
+
+test("mission start and restart restore the initial mission state", () => {
+  const game = createGame();
+  game.beginMission();
+  game.setIntegrity(2);
+  game.setTime(1);
+  game.beginNextLevel();
+  assert.equal(game.level, 2);
+  game.restartMission();
+  assert.equal(game.gameState, game.GameState.PLAYING);
+  assert.equal(game.level, 1);
+  assert.equal(game.timeRemaining, 45);
+  assert.equal(game.networkIntegrity, 5);
+  assert.equal(game.projectiles.length, 0);
+  assert.equal(game.debrisField.length, 0);
+});
+
+test("pause freezes mission time until the player resumes", () => {
+  const game = createGame();
+  game.beginMission();
+  game.setTime(30);
+  game.togglePause();
+  const pausedTime = game.timeRemaining;
+  game.update(0.5);
+  assert.equal(game.timeRemaining, pausedTime);
+  game.update(0.3);
+  game.togglePause();
+  game.update(0.1);
+  assert.ok(game.timeRemaining < pausedTime);
+});
+
+test("particle bursts respect the global particle limit", () => {
+  const game = createGame();
+  for (let index = 0; index < 30; index += 1) {
+    game.spawnParticleBurst(100, 100, "#fff");
+  }
+  assert.equal(game.particles.length, 250);
+});
