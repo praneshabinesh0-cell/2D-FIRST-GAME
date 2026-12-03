@@ -1538,6 +1538,9 @@ canvas.addEventListener("pointerdown", (event) => {
 window.addEventListener("pointerup", () => {
   mouseFiring = false;
 });
+window.addEventListener("pointercancel", () => {
+  mouseFiring = false;
+});
 canvas.addEventListener("contextmenu", (event) => event.preventDefault());
 
 window.addEventListener("keydown", (event) => {

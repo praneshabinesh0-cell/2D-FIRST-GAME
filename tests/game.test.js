@@ -53,6 +53,8 @@ function createGame() {
     Math,
     window: sandboxWindow,
     document: sandboxDocument,
+    __listeners: listeners,
+    __windowListeners: windowListeners,
     requestAnimationFrame() {},
     setTimeout,
     clearTimeout
@@ -69,9 +71,12 @@ function createGame() {
       get comboMultiplier() { return comboMultiplier; },
       get shotsFired() { return shotsFired; }, get shotsHit() { return shotsHit; },
       get missionPaused() { return missionPaused; },
+      get mouseFiring() { return mouseFiring; },
       get uiTransitionLock() { return uiTransitionLock; },
       beginMission, beginNextLevel, restartMission, togglePause, update,
       spawnParticleBurst, queueSpawnWave, updateSpawnWarnings, fireIfReady,
+      triggerCanvas(name, event = {}) { __listeners.get(\`canvas:\${name}\`)(event); },
+      triggerWindow(name, event = {}) { __windowListeners.get(name)(event); },
       setTime(value) { timeRemaining = value; },
       setIntegrity(value) { networkIntegrity = value; },
       setLevel(value) { level = value; },
@@ -126,6 +131,21 @@ test("pause freezes mission time until the player resumes", () => {
   game.togglePause();
   game.update(0.1);
   assert.ok(game.timeRemaining < pausedTime);
+});
+
+test("pointer cancellation stops held mouse firing", () => {
+  const game = createGame();
+  game.beginMission();
+  game.triggerCanvas("pointerdown", {
+    button: 0,
+    pointerType: "mouse",
+    clientX: 120,
+    clientY: 120,
+    preventDefault() {}
+  });
+  assert.equal(game.mouseFiring, true);
+  game.triggerWindow("pointercancel");
+  assert.equal(game.mouseFiring, false);
 });
 
 test("particle bursts respect the global particle limit", () => {
